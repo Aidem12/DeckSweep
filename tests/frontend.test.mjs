@@ -95,6 +95,23 @@ test("leftover warnings follow the Steam language and open Decky on tap", () => 
   assert.deepEqual(opened, [999]);
 });
 
+test("gameplay warnings", () => {
+  const shown = session("english", () => {
+    listeners.get("background_hog")("firefox", 63);
+    listeners.get("memory_pressure")(14);
+    listeners.get("disk_low")("internal", 3 * 1024 * 1024);
+    listeners.get("disk_low")("SD Card", 512 * 1024);
+  });
+  assert.deepEqual(shown, [
+    { title: "firefox is using CPU", body: "63% in the background · tap to review" },
+    { title: "Memory is full", body: "Games may stutter (14% waiting) · close something" },
+    { title: "Internal almost full", body: "3 GB free · loads and saves may fail" },
+    { title: "SD Card almost full", body: "512 MB free · loads and saves may fail" },
+  ]);
+  const spanish = session("spanish", () => listeners.get("disk_low")("internal", 1258291));
+  assert.deepEqual(spanish, [{ title: "Interno casi lleno", body: "1,2 GB libres · cargas y guardados pueden fallar" }]);
+});
+
 test("Steam's closed-game notification asks the backend to check for leftovers", () => {
   const before = unregistered;
   session("english", () => {

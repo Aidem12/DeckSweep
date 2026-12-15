@@ -51,9 +51,19 @@ class ProcFSTests(unittest.TestCase):
         text = ("some avg10=2.50 avg60=1.00 avg300=0.50 total=100\n"
                 "full avg10=0.75 avg60=0.10 avg300=0.00 total=10\n")
         self.assertEqual(parse_pressure(text), {"some": 2.5, "full": 0.75})
+        self.assertEqual(parse_pressure(text, "avg60"), {"some": 1.0, "full": 0.1})
         (self.root / "pressure").mkdir()
         (self.root / "pressure" / "io").write_text(text)
         self.assertEqual(self.procfs.pressure(), {"cpu": None, "memory": None, "io": 2.5})
+        self.assertEqual(self.procfs.pressure("avg60")["io"], 1.0)
+
+    def test_mounts(self):
+        (self.root / "mounts").write_text(
+            "/dev/nvme0n1p8 /home ext4 rw 0 0\n"
+            "/dev/mmcblk0p1 /run/media/deck/SD\\040Card ext4 rw 0 0\n")
+        self.assertEqual(self.procfs.mounts(), [
+            ("/dev/nvme0n1p8", "/home"), ("/dev/mmcblk0p1", "/run/media/deck/SD Card")])
+        self.assertEqual(ProcFS(self.root / "missing").mounts(), [])
 
     def test_memory(self):
         (self.root / "meminfo").write_text(

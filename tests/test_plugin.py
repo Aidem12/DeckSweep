@@ -74,6 +74,25 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(sessions[99]["running"])
         self.assertEqual(sessions[1234]["label"], "Game.exe")
         self.assertEqual(snapshot["busy"], [])
+        # Steam is protected, root's process belongs to another user: no background rows.
+        self.assertEqual(snapshot["background"], [])
+        self.assertEqual(snapshot["storage"], [])
+
+    async def test_leftover_folders_of_uninstalled_games(self):
+        home = Path(self.temp.name) / "home"
+        steamapps = home / ".local/share/Steam/steamapps"
+        for appid in ("1234", "555"):
+            (steamapps / "compatdata" / appid).mkdir(parents=True)
+        self.plugin.home = str(home)
+        # 1234 is running (no manifest yet): kept. 555 is a leftover.
+        found = await self.plugin.find_leftover_files()
+        self.assertEqual([item["appid"] for item in found], [555])
+        self.assertEqual(await self.plugin.delete_leftover_files(found[0]["path"]), 0)
+        self.assertFalse((steamapps / "compatdata/555").exists())
+        with self.assertRaises(ValueError):
+            await self.plugin.delete_leftover_files(str(steamapps / "compatdata/1234"))
+        with self.assertRaises(ValueError):
+            await self.plugin.delete_leftover_files(None)
 
     async def test_close_modes_use_the_saved_waits(self):
         for mode, expected in (("steam", (6, 3)), ("term", (0, 3)), ("kill", (0, 0))):
@@ -115,7 +134,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_leftover_warning_can_be_turned_off(self):
         saved = await self.plugin.save_settings(
-            {"watch_leftovers": False, "auto_clean": True, "steam_wait": 6, "term_grace": 3})
+            {"watch_leftovers": False, "auto_clean": True, "perf_warnings": True, "steam_wait": 6, "term_grace": 3})
         self.assertFalse(saved["watch_leftovers"])
         await self.plugin.app_exited(99, "Old Game")
         await self.settle()
@@ -125,7 +144,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_leftovers_can_be_cleaned_automatically(self):
         await self.plugin.save_settings(
-            {"watch_leftovers": True, "auto_clean": True, "steam_wait": 6, "term_grace": 4})
+            {"watch_leftovers": True, "auto_clean": True, "perf_warnings": True, "steam_wait": 6, "term_grace": 4})
         await self.plugin.app_exited(99, "Old Game")
         await self.settle()
         # No Steam wait (Steam already closed it): SIGTERM with the saved grace, then SIGKILL.
