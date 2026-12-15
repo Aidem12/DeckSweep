@@ -20,6 +20,8 @@ Guide for agents (Claude, Codex, Copilot) working in this repository.
 - `main` is the default branch; changes arrive through pull requests with a merge commit.
 - Do not merge into `main`, publish releases or force push without authorization.
 - Small commits using Conventional Commits.
+- No AI attribution: no `Co-Authored-By` trailers for agents and no "Generated with" lines in
+  commits or pull requests. The owner is the only contributor.
 - Write code, comments, documentation and commit messages in English.
   User-facing text goes in `src/i18n.ts` in every supported language (en, es).
 
@@ -30,7 +32,7 @@ Guide for agents (Claude, Codex, Copilot) working in this repository.
 - `backend/sessions.py`: groups processes by game (reaper tree + `SteamAppId`/`SteamGameId`),
   protected names, CPU percentages.
 - `backend/killer.py`: `Sweep`: Steam wait → SIGTERM → SIGSTOP → SIGKILL through pidfds.
-- `backend/settings.py`: `watch_leftovers`, `steam_wait` (0–20), `term_grace` (1–10).
+- `backend/settings.py`: `watch_leftovers`, `auto_clean`, `steam_wait` (0–20), `term_grace` (1–10).
 - `src/index.tsx`: panel, confirmations, toasts, Steam app lifetime notifications.
 - `src/i18n.ts`: texts and language detection.
 - `tools/package.py`: installable ZIP in `out/` (needs `dist/index.js`).
@@ -44,8 +46,9 @@ Guide for agents (Claude, Codex, Copilot) working in this repository.
 - `terminate_session(appid, name, mode)` with `mode` in `steam` (the frontend already called
   `SteamClient.Apps.TerminateApp`), `term` or `kill`. Returns a job key or `None`.
 - `terminate_process(pid, start_time, name, force)`.
-- `app_exited(appid, name)`: checks for leftovers 8 s later.
-- Events: `sweep_result(name, closed, stuck | None)` and
+- `app_exited(appid, name)`: checks for leftovers 8 s later; with `auto_clean` it closes them
+  (SIGTERM, then SIGKILL) instead of warning.
+- Events: `sweep_result(name, closed, stuck | None, auto)` and
   `leftovers_found(appid, name, count, rss_kb)`.
 
 ## Validation

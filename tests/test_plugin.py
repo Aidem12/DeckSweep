@@ -80,7 +80,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await self.plugin.terminate_session(1234, "My Game", mode), "app:1234")
             await self.settle()
             self.assertEqual(FakeSweep.calls[-1], ([200, 201], *expected))
-        self.assertEqual(events[-1], ("sweep_result", "My Game", 2, []))
+        self.assertEqual(events[-1], ("sweep_result", "My Game", 2, [], False))
 
     async def test_invalid_requests(self):
         with self.assertRaises(ValueError):
@@ -99,7 +99,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(key, "pid:201:777")
         await self.settle()
         self.assertEqual(FakeSweep.calls, [([201], 0, 0)])
-        self.assertEqual(events, [("sweep_result", "Game.exe", 1, [])])
+        self.assertEqual(events, [("sweep_result", "Game.exe", 1, [], False)])
 
     async def test_leftovers_after_steam_closes_a_game(self):
         await self.plugin.app_exited(99, "Old Game")
@@ -114,12 +114,23 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(events), 1)
 
     async def test_leftover_warning_can_be_turned_off(self):
-        saved = await self.plugin.save_settings({"watch_leftovers": False, "steam_wait": 6, "term_grace": 3})
+        saved = await self.plugin.save_settings(
+            {"watch_leftovers": False, "auto_clean": True, "steam_wait": 6, "term_grace": 3})
         self.assertFalse(saved["watch_leftovers"])
         await self.plugin.app_exited(99, "Old Game")
         await self.settle()
         self.assertEqual(events, [])
         self.assertEqual((await self.plugin.get_settings())["watch_leftovers"], False)
+        self.assertEqual(FakeSweep.calls, [])
+
+    async def test_leftovers_can_be_cleaned_automatically(self):
+        await self.plugin.save_settings(
+            {"watch_leftovers": True, "auto_clean": True, "steam_wait": 6, "term_grace": 4})
+        await self.plugin.app_exited(99, "Old Game")
+        await self.settle()
+        # No Steam wait (Steam already closed it): SIGTERM with the saved grace, then SIGKILL.
+        self.assertEqual(FakeSweep.calls, [([300], 0, 4)])
+        self.assertEqual(events, [("sweep_result", "Old Game", 1, [], True)])
 
 
 if __name__ == "__main__":

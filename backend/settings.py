@@ -6,6 +6,8 @@ from pathlib import Path
 DEFAULT_SETTINGS = {
     # Check for leftover processes after Steam reports that a game ended.
     "watch_leftovers": True,
+    # Close those leftovers without asking (needs watch_leftovers).
+    "auto_clean": False,
     # Seconds Steam gets to close a game before DeckSweep sends SIGTERM.
     "steam_wait": 6,
     # Seconds between SIGTERM and SIGKILL.
@@ -22,8 +24,9 @@ class SweepSettings:
     def validate(self, settings):
         if not isinstance(settings, dict) or set(settings) != set(DEFAULT_SETTINGS):
             raise ValueError("Invalid settings fields")
-        if type(settings["watch_leftovers"]) is not bool:
-            raise ValueError("Invalid value: watch_leftovers")
+        for key in ("watch_leftovers", "auto_clean"):
+            if type(settings[key]) is not bool:
+                raise ValueError(f"Invalid value: {key}")
         for key, (minimum, maximum) in RANGES.items():
             value = settings[key]
             if type(value) is not int or not minimum <= value <= maximum:

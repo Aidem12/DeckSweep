@@ -63,15 +63,16 @@ class Plugin:
         session = self._session(appid)
         if session is None:
             return None
+        steam_wait = self.config["steam_wait"] if mode == "steam" else 0
+        grace = 0 if mode == "kill" else self.config["term_grace"]
+        self._start(key, name or session_label(session), self._targets(appid), steam_wait, grace)
+        return key
 
+    def _targets(self, appid):
         def targets():
             current = self._session(appid)
             return current.processes if current is not None else []
-
-        steam_wait = self.config["steam_wait"] if mode == "steam" else 0
-        grace = 0 if mode == "kill" else self.config["term_grace"]
-        self._start(key, name or session_label(session), targets, steam_wait, grace)
-        return key
+        return targets
 
     async def terminate_process(self, pid, start_time, name="", force=False):
         pid = positive_int(pid, "pid")
@@ -93,19 +94,20 @@ class Plugin:
             self._start(key, name or found[0].label, targets, 0, 0 if force else self.config["term_grace"])
         return key
 
-    def _start(self, key, name, targets, steam_wait, grace):
-        self.jobs[key] = asyncio.create_task(self._sweep(key, name, targets, steam_wait, grace))
+    def _start(self, key, name, targets, steam_wait, grace, auto=False):
+        self.jobs[key] = asyncio.create_task(self._sweep(key, name, targets, steam_wait, grace, auto))
 
-    async def _sweep(self, key, name, targets, steam_wait, grace):
+    async def _sweep(self, key, name, targets, steam_wait, grace, auto=False):
+        # auto: leftovers cleaned without asking (auto_clean setting).
         try:
             result = await Sweep(self.procfs, targets).run(steam_wait=steam_wait, grace=grace)
             decky.logger.info(f"Closed {name}: {result['closed']} processes, {len(result['stuck'])} left")
-            await decky.emit("sweep_result", name, result["closed"], result["stuck"])
+            await decky.emit("sweep_result", name, result["closed"], result["stuck"], auto)
         except asyncio.CancelledError:
             raise
         except Exception:
             decky.logger.exception(f"Error while closing {name}")
-            await decky.emit("sweep_result", name, 0, None)
+            await decky.emit("sweep_result", name, 0, None, auto)
         finally:
             self.jobs.pop(key, None)
 
@@ -122,7 +124,12 @@ class Plugin:
             if f"app:{appid}" in self.jobs:
                 return
             session = self._session(appid)
-            if session is not None:
+            if session is not None and self.config["auto_clean"]:
+                # Steam already closed the game: SIGTERM, then SIGKILL.
+                decky.logger.info(f"Cleaning leftovers of {appid}: {len(session.processes)} processes")
+                self._start(f"app:{appid}", name or session_label(session), self._targets(appid),
+                            0, self.config["term_grace"], auto=True)
+            elif session is not None:
                 rss_kb = sum(proc.rss_kb for proc in session.processes)
                 decky.logger.info(f"Leftovers of {appid}: {len(session.processes)} processes")
                 await decky.emit("leftovers_found", appid, name or session_label(session),

@@ -18,12 +18,12 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(self.settings.load(), DEFAULT_SETTINGS)
 
     def test_save_and_load(self):
-        values = {"watch_leftovers": False, "steam_wait": 0, "term_grace": 10}
+        values = {"watch_leftovers": False, "auto_clean": True, "steam_wait": 0, "term_grace": 10}
         self.assertEqual(self.settings.save(values), values)
         self.assertEqual(self.settings.load(), values)
 
     def test_invalid_values_are_rejected(self):
-        for change in ({"watch_leftovers": 1}, {"steam_wait": 21}, {"term_grace": 0},
+        for change in ({"watch_leftovers": 1}, {"auto_clean": "yes"}, {"steam_wait": 21}, {"term_grace": 0},
                        {"term_grace": 2.5}, {"steam_wait": True}, {"extra": 1}):
             with self.subTest(change=change):
                 with self.assertRaises(ValueError):

@@ -19,7 +19,9 @@ type Snapshot = {
   memory: { total_kb: number; available_kb: number } | null;
   busy: string[];
 };
-type Settings = { watch_leftovers: boolean; steam_wait: number; term_grace: number };
+type Settings = {
+  watch_leftovers: boolean; auto_clean: boolean; steam_wait: number; term_grace: number;
+};
 type Stuck = { pid: number; name: string; state: string };
 type Mode = "steam" | "term" | "kill";
 
@@ -260,6 +262,15 @@ function Content() {
             />
           </PanelSectionRow>
           <PanelSectionRow>
+            <ToggleField
+              label={t.autoClean}
+              description={t.autoCleanHelp}
+              checked={settings.auto_clean}
+              disabled={!settings.watch_leftovers}
+              onChange={(value) => update({ auto_clean: value })}
+            />
+          </PanelSectionRow>
+          <PanelSectionRow>
             <SliderField
               label={t.steamWait}
               description={t.steamWaitHelp}
@@ -291,10 +302,12 @@ function Content() {
   );
 }
 
-function resultToast(name: string, closed: number, stuck: Stuck[] | null) {
+function resultToast(name: string, closed: number, stuck: Stuck[] | null, auto = false) {
   const t = strings().toast;
   if (stuck === null) return { title: t.errorTitle(name), body: t.errorBody };
-  if (stuck.length === 0) return { title: t.closedTitle(name), body: t.closedBody(closed) };
+  if (stuck.length === 0) {
+    return { title: auto ? t.cleanedTitle(name) : t.closedTitle(name), body: t.closedBody(closed) };
+  }
   const body = stuck.every((proc) => proc.state === "D") ? t.stuckDisk
     : stuck.every((proc) => proc.state === "Z") ? t.stuckZombie : t.stuckOther;
   return { title: t.stuckTitle(name, stuck.length), body };
@@ -303,8 +316,8 @@ function resultToast(name: string, closed: number, stuck: Stuck[] | null) {
 export default definePlugin(() => {
   void loadSteamLanguage();
 
-  const onResult = (name: string, closed: number, stuck: Stuck[] | null) => {
-    toaster.toast({ ...resultToast(name, closed, stuck), icon: <FaBroom /> });
+  const onResult = (name: string, closed: number, stuck: Stuck[] | null, auto = false) => {
+    toaster.toast({ ...resultToast(name, closed, stuck, auto === true), icon: <FaBroom /> });
   };
   const onLeftovers = (_appid: number, name: string, count: number, rssKb: number) => {
     const t = strings().toast;

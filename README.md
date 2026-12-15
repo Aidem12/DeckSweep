@@ -14,7 +14,9 @@ cleans up the processes they leave behind.
   *Force now* skips straight to the last step.
 - **Leftovers**: processes that keep running after their game closed. When
   Steam reports a closed game, DeckSweep checks it a few seconds later and
-  shows a notification if something stayed behind.
+  shows a notification if something stayed behind. With *Clean leftovers
+  automatically* (off by default) it ends them without asking and reports
+  what it closed.
 - **System**: available memory and how long tasks spent waiting for CPU,
   memory or storage over the last 10 seconds (Linux pressure stall
   information). These waits are what shows up as stutter.
@@ -51,6 +53,7 @@ developer settings (*Install plugin from ZIP*).
 | Setting | Default | Range |
 | --- | --- | --- |
 | Warn about leftovers | On | |
+| Clean leftovers automatically | Off | |
 | Wait for Steam | 6 s | 0–20 s |
 | Wait before forcing (SIGTERM → SIGKILL) | 3 s | 1–10 s |
 

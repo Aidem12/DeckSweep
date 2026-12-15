@@ -22,6 +22,8 @@ export type Strings = {
   settings: string;
   watchLeftovers: string;
   watchLeftoversHelp: string;
+  autoClean: string;
+  autoCleanHelp: string;
   steamWait: string;
   steamWaitHelp: string;
   termGrace: string;
@@ -42,6 +44,7 @@ export type Strings = {
   };
   toast: {
     closedTitle: (name: string) => string;
+    cleanedTitle: (name: string) => string;
     closedBody: (count: number) => string;
     stuckTitle: (name: string, count: number) => string;
     stuckDisk: string;
@@ -78,6 +81,8 @@ const en: Strings = {
   settings: "Settings",
   watchLeftovers: "Warn about leftovers",
   watchLeftoversHelp: "When a game closes but leaves processes running",
+  autoClean: "Clean leftovers automatically",
+  autoCleanHelp: "End them without asking; unsaved progress may be lost",
   steamWait: "Wait for Steam",
   steamWaitHelp: "Seconds Steam gets to close the game before DeckSweep steps in",
   termGrace: "Wait before forcing",
@@ -98,6 +103,7 @@ const en: Strings = {
   },
   toast: {
     closedTitle: (name) => `${name} closed`,
+    cleanedTitle: (name) => `${name}: leftovers cleaned`,
     closedBody: (count) => count === 0 ? "Nothing was left running"
       : count === 1 ? "1 process ended" : `${count} processes ended`,
     stuckTitle: (name, count) => `${name}: ${count} still running`,
@@ -135,6 +141,8 @@ const es: Strings = {
   settings: "Ajustes",
   watchLeftovers: "Avisar de restos",
   watchLeftoversHelp: "Cuando un juego se cierra pero deja procesos activos",
+  autoClean: "Limpiar restos automáticamente",
+  autoCleanHelp: "Los termina sin preguntar; se puede perder el progreso no guardado",
   steamWait: "Espera a Steam",
   steamWaitHelp: "Segundos que tiene Steam para cerrar el juego antes de que actúe DeckSweep",
   termGrace: "Espera antes de forzar",
@@ -155,6 +163,7 @@ const es: Strings = {
   },
   toast: {
     closedTitle: (name) => `${name} cerrado`,
+    cleanedTitle: (name) => `${name}: restos limpiados`,
     closedBody: (count) => count === 0 ? "No quedaba nada abierto"
       : count === 1 ? "1 proceso terminado" : `${count} procesos terminados`,
     stuckTitle: (name, count) => `${name}: ${count} siguen activos`,

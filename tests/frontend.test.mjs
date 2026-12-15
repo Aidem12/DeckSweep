@@ -68,6 +68,7 @@ test("close results become short toasts", () => {
     result("Game.exe", 1, [{ pid: 2, name: "x", state: "Z" }, { pid: 3, name: "y", state: "Z" }]);
     result("Game.exe", 1, [{ pid: 2, name: "x", state: "S" }]);
     result("Portal 2", 0, null);
+    result("Old Game", 2, [], true);
   });
   assert.deepEqual(shown, [
     { title: "Portal 2 closed", body: "5 processes ended" },
@@ -76,6 +77,7 @@ test("close results become short toasts", () => {
     { title: "Game.exe: 2 still running", body: "Already ended; waiting for their parent" },
     { title: "Game.exe: 1 still running", body: "They could not be ended" },
     { title: "Could not close Portal 2", body: "See the DeckSweep log" },
+    { title: "Old Game: leftovers cleaned", body: "2 processes ended" },
   ]);
 });
 
