@@ -14,7 +14,22 @@ cleans up the processes they leave behind.
   *Force now* skips straight to the last step.
 - **Leftovers**: processes that keep running after their game closed. When
   Steam reports a closed game, DeckSweep checks it a few seconds later and
-  shows a notification if something stayed behind.
+  shows a notification if something stayed behind. With *Clean leftovers
+  automatically* (off by default) it ends them without asking and reports
+  what it closed.
+- **Background**: the processes outside your games that use the most CPU,
+  with a button to end them.
+- **Warnings while playing** (on by default): while a game runs, DeckSweep
+  checks every 30 seconds and warns when a process outside the game uses a
+  lot of CPU (30% of a core or more), when memory is full (tasks waiting for
+  memory 10% of the time or more over the last minute), and when the internal
+  drive or a microSD card is almost full (under 5% free, at most 10 GB).
+- **Storage**: free space of the internal drive and microSD cards, and a
+  search for leftovers of uninstalled games: shader caches and Proton prefixes
+  (`steamapps/shadercache/<id>`, `steamapps/compatdata/<id>`) in every Steam
+  library. Each one is deleted only after a confirmation. Proton prefixes may
+  hold saves of games without Steam Cloud; the confirmation says so.
+  Non-Steam shortcuts and running games are never offered.
 - **System**: available memory and how long tasks spent waiting for CPU,
   memory or storage over the last 10 seconds (Linux pressure stall
   information). These waits are what shows up as stutter.
@@ -37,6 +52,9 @@ so a PID reused by another program is never hit.
 
 ## What it does not do
 
+Shader caches of installed games are not offered: Steam rebuilds them and
+the game stutters more while it does.
+
 No changes to the CPU governor, GPU clocks, TDP, swap, `vm.*` settings or
 process priorities, and no "RAM cleaning" (`drop_caches`). On SteamOS these
 either duplicate native settings or make stutter worse.
@@ -51,6 +69,8 @@ developer settings (*Install plugin from ZIP*).
 | Setting | Default | Range |
 | --- | --- | --- |
 | Warn about leftovers | On | |
+| Clean leftovers automatically | Off | |
+| Warnings while playing | On | |
 | Wait for Steam | 6 s | 0–20 s |
 | Wait before forcing (SIGTERM → SIGKILL) | 3 s | 1–10 s |
 
