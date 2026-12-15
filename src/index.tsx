@@ -13,15 +13,20 @@ type Proc = { pid: number; start_time: number; name: string; state: string; rss_
 type Session = {
   appid: number; running: boolean; label: string; rss_kb: number; cpu: number; processes: Proc[];
 };
+type Drive = { label: string; path: string; free_kb: number; total_kb: number; low: boolean };
 type Snapshot = {
   sessions: Session[];
+  background: Proc[];
   pressure: { cpu: number | null; memory: number | null; io: number | null };
   memory: { total_kb: number; available_kb: number } | null;
+  storage: Drive[];
   busy: string[];
 };
 type Settings = {
-  watch_leftovers: boolean; auto_clean: boolean; steam_wait: number; term_grace: number;
+  watch_leftovers: boolean; auto_clean: boolean; perf_warnings: boolean;
+  steam_wait: number; term_grace: number;
 };
+type LeftoverFolder = { appid: number; kind: "shadercache" | "compatdata"; path: string; size_kb: number };
 type Stuck = { pid: number; name: string; state: string };
 type Mode = "steam" | "term" | "kill";
 
@@ -31,6 +36,8 @@ const terminateSession = callable<[appid: number, name: string, mode: Mode], str
 const terminateProcess = callable<
   [pid: number, startTime: number, name: string, force: boolean], string | null>("terminate_process");
 const appExited = callable<[appid: number, name: string], void>("app_exited");
+const findLeftoverFiles = callable<[], LeftoverFolder[]>("find_leftover_files");
+const deleteLeftoverFiles = callable<[path: string], number>("delete_leftover_files");
 const getSettings = callable<[], Settings>("get_settings");
 const saveSettings = callable<[settings: Settings], Settings>("save_settings");
 const title = "DeckSweep";
@@ -122,6 +129,65 @@ function confirmProcess(proc: Proc, onStart: () => void) {
   );
 }
 
+const driveName = (label: string) => label === "internal" ? strings().internal : label;
+const openPanel = () => Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
+
+// Folders Steam keeps after a game is uninstalled. Scanned only on request.
+function LeftoverFolders() {
+  const t = strings();
+  const [folders, setFolders] = useState<LeftoverFolder[] | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const scan = () => {
+    setScanning(true);
+    setFailed(false);
+    findLeftoverFiles().then(setFolders).catch(() => setFailed(true)).finally(() => setScanning(false));
+  };
+  const remove = (folder: LeftoverFolder) => {
+    deleteLeftoverFiles(folder.path)
+      .then(() => setFolders((items) => items?.filter((item) => item.path !== folder.path) ?? null))
+      .catch(() => setFailed(true));
+  };
+  const confirm = (folder: LeftoverFolder) => {
+    const name = appName(folder.appid, t.unknownApp(folder.appid));
+    const shader = folder.kind === "shadercache";
+    showModal(
+      <ConfirmModal
+        strTitle={t.confirm.deleteTitle(shader ? t.shaderCache : t.protonPrefix, name)}
+        strDescription={(shader ? t.confirm.deleteShader : t.confirm.deletePrefix)(formatSize(folder.size_kb))}
+        strOKButtonText={t.delete}
+        strCancelButtonText={t.confirm.cancel}
+        bDestructiveWarning
+        onOK={() => remove(folder)}
+      />,
+    );
+  };
+
+  return (
+    <>
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={scanning} onClick={scan}>
+          {scanning ? t.scanning : t.scanLeftovers}
+        </ButtonItem>
+      </PanelSectionRow>
+      {failed && <PanelSectionRow><Field label={t.actionError} /></PanelSectionRow>}
+      {folders && folders.length === 0 && <PanelSectionRow><Field label={t.noLeftovers} /></PanelSectionRow>}
+      {folders?.map((folder) => (
+        <PanelSectionRow key={folder.path}>
+          <ButtonItem
+            label={appName(folder.appid, t.unknownApp(folder.appid))}
+            description={`${folder.kind === "shadercache" ? t.shaderCache : t.protonPrefix} · ${formatSize(folder.size_kb)}`}
+            onClick={() => confirm(folder)}
+          >
+            {t.delete}
+          </ButtonItem>
+        </PanelSectionRow>
+      ))}
+    </>
+  );
+}
+
 const percent = (value: number | null) => value === null ? strings().unavailable : `${Math.round(value)}%`;
 
 function SessionRows({ session, busy, onStart }: {
@@ -209,6 +275,7 @@ function Content() {
   const leftovers = snapshot?.sessions.filter((session) => !session.running) ?? [];
   const memory = snapshot?.memory;
   const pressure = snapshot?.pressure;
+  const backgroundProcs = snapshot?.background ?? [];
 
   return (
     <>
@@ -237,6 +304,26 @@ function Content() {
           ))}
         </PanelSection>
       )}
+      {backgroundProcs.length > 0 && (
+        <PanelSection title={t.background}>
+          <PanelSectionRow><Field description={t.backgroundHelp} /></PanelSectionRow>
+          {backgroundProcs.map((proc) => {
+            const key = `pid:${proc.pid}:${proc.start_time}`;
+            return (
+              <PanelSectionRow key={key}>
+                <ButtonItem
+                  label={proc.name}
+                  description={`${t.cpu} ${percent(proc.cpu)} · ${formatSize(proc.rss_kb)}`}
+                  disabled={isBusy(key)}
+                  onClick={() => confirmProcess(proc, () => onStart(key))}
+                >
+                  {isBusy(key) ? t.closing : t.kill}
+                </ButtonItem>
+              </PanelSectionRow>
+            );
+          })}
+        </PanelSection>
+      )}
       <PanelSection title={t.system}>
         <PanelSectionRow>
           <Field label={t.memory}>
@@ -250,6 +337,16 @@ function Content() {
               : t.unavailable}
           </Field>
         </PanelSectionRow>
+      </PanelSection>
+      <PanelSection title={t.storageTitle}>
+        {snapshot?.storage.map((drive) => (
+          <PanelSectionRow key={drive.path}>
+            <Field label={driveName(drive.label)} description={drive.low ? t.lowSpace : undefined}>
+              {t.freeOf(formatSize(drive.free_kb), formatSize(drive.total_kb))}
+            </Field>
+          </PanelSectionRow>
+        ))}
+        <LeftoverFolders />
       </PanelSection>
       {settings && (
         <PanelSection title={t.settings}>
@@ -268,6 +365,14 @@ function Content() {
               checked={settings.auto_clean}
               disabled={!settings.watch_leftovers}
               onChange={(value) => update({ auto_clean: value })}
+            />
+          </PanelSectionRow>
+          <PanelSectionRow>
+            <ToggleField
+              label={t.perfWarnings}
+              description={t.perfWarningsHelp}
+              checked={settings.perf_warnings}
+              onChange={(value) => update({ perf_warnings: value })}
             />
           </PanelSectionRow>
           <PanelSectionRow>
@@ -325,11 +430,26 @@ export default definePlugin(() => {
       title: t.leftoverTitle(name),
       body: t.leftoverBody(count, formatSize(rssKb)),
       icon: <FaBroom />,
-      onClick: () => Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky),
+      onClick: openPanel,
     });
   };
-  addEventListener("sweep_result", onResult);
-  addEventListener("leftovers_found", onLeftovers);
+  const onHog = (name: string, cpu: number) => {
+    const t = strings().toast;
+    toaster.toast({ title: t.hogTitle(name), body: t.hogBody(cpu), icon: <FaBroom />, onClick: openPanel });
+  };
+  const onMemory = (waiting: number) => {
+    const t = strings().toast;
+    toaster.toast({ title: t.memoryTitle, body: t.memoryBody(waiting), icon: <FaBroom />, onClick: openPanel });
+  };
+  const onDisk = (label: string, freeKb: number) => {
+    const t = strings().toast;
+    toaster.toast({ title: t.diskTitle(driveName(label)), body: t.diskBody(formatSize(freeKb)), icon: <FaBroom /> });
+  };
+  const events: [string, (...args: never[]) => void][] = [
+    ["sweep_result", onResult], ["leftovers_found", onLeftovers],
+    ["background_hog", onHog], ["memory_pressure", onMemory], ["disk_low", onDisk],
+  ];
+  for (const [name, handler] of events) addEventListener(name, handler);
 
   // When Steam reports a closed game, the backend checks what it left behind.
   let lifetime: { unregister: () => void } | null = null;
@@ -349,8 +469,7 @@ export default definePlugin(() => {
     content: <Content />,
     icon: <FaBroom />,
     onDismount() {
-      removeEventListener("sweep_result", onResult);
-      removeEventListener("leftovers_found", onLeftovers);
+      for (const [name, handler] of events) removeEventListener(name, handler);
       lifetime?.unregister();
     },
   };

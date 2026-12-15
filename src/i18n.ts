@@ -24,6 +24,21 @@ export type Strings = {
   watchLeftoversHelp: string;
   autoClean: string;
   autoCleanHelp: string;
+  perfWarnings: string;
+  perfWarningsHelp: string;
+  background: string;
+  backgroundHelp: string;
+  internal: string;
+  storageTitle: string;
+  freeOf: (free: string, total: string) => string;
+  lowSpace: string;
+  scanLeftovers: string;
+  scanning: string;
+  noLeftovers: string;
+  shaderCache: string;
+  protonPrefix: string;
+  unknownApp: (appid: number) => string;
+  delete: string;
   steamWait: string;
   steamWaitHelp: string;
   termGrace: string;
@@ -41,6 +56,9 @@ export type Strings = {
     ok: string;
     force: string;
     cancel: string;
+    deleteTitle: (kind: string, name: string) => string;
+    deleteShader: (size: string) => string;
+    deletePrefix: (size: string) => string;
   };
   toast: {
     closedTitle: (name: string) => string;
@@ -54,6 +72,12 @@ export type Strings = {
     errorBody: string;
     leftoverTitle: (name: string) => string;
     leftoverBody: (count: number, size: string) => string;
+    hogTitle: (name: string) => string;
+    hogBody: (cpu: number) => string;
+    memoryTitle: string;
+    memoryBody: (waiting: number) => string;
+    diskTitle: (drive: string) => string;
+    diskBody: (free: string) => string;
   };
 };
 
@@ -83,6 +107,21 @@ const en: Strings = {
   watchLeftoversHelp: "When a game closes but leaves processes running",
   autoClean: "Clean leftovers automatically",
   autoCleanHelp: "End them without asking; unsaved progress may be lost",
+  perfWarnings: "Warnings while playing",
+  perfWarningsHelp: "Background CPU use, full memory and almost full storage",
+  background: "Background",
+  backgroundHelp: "Using CPU outside your games",
+  internal: "Internal",
+  storageTitle: "Storage",
+  freeOf: (free, total) => `${free} free of ${total}`,
+  lowSpace: "Almost full: loads and saves may fail",
+  scanLeftovers: "Find leftovers of uninstalled games",
+  scanning: "Scanning…",
+  noLeftovers: "Nothing left behind",
+  shaderCache: "Shader cache",
+  protonPrefix: "Proton prefix",
+  unknownApp: (appid) => `App ${appid}`,
+  delete: "Delete",
   steamWait: "Wait for Steam",
   steamWaitHelp: "Seconds Steam gets to close the game before DeckSweep steps in",
   termGrace: "Wait before forcing",
@@ -100,6 +139,9 @@ const en: Strings = {
     ok: "Close",
     force: "Force now",
     cancel: "Cancel",
+    deleteTitle: (kind, name) => `Delete ${kind} of ${name}?`,
+    deleteShader: (size) => `Frees ${size}. If you reinstall the game, Steam builds it again. This cannot be undone.`,
+    deletePrefix: (size) => `Frees ${size}. It may hold saves of games without Steam Cloud; they would be lost. This cannot be undone.`,
   },
   toast: {
     closedTitle: (name) => `${name} closed`,
@@ -114,6 +156,12 @@ const en: Strings = {
     errorBody: "See the DeckSweep log",
     leftoverTitle: (name) => `${name} left processes`,
     leftoverBody: (count, size) => `${count} running · ${size} · tap to review`,
+    hogTitle: (name) => `${name} is using CPU`,
+    hogBody: (cpu) => `${cpu}% in the background · tap to review`,
+    memoryTitle: "Memory is full",
+    memoryBody: (waiting) => `Games may stutter (${waiting}% waiting) · close something`,
+    diskTitle: (drive) => `${drive} almost full`,
+    diskBody: (free) => `${free} free · loads and saves may fail`,
   },
 };
 
@@ -143,6 +191,21 @@ const es: Strings = {
   watchLeftoversHelp: "Cuando un juego se cierra pero deja procesos activos",
   autoClean: "Limpiar restos automáticamente",
   autoCleanHelp: "Los termina sin preguntar; se puede perder el progreso no guardado",
+  perfWarnings: "Avisos durante el juego",
+  perfWarningsHelp: "Uso de CPU en segundo plano, memoria llena y poco espacio",
+  background: "En segundo plano",
+  backgroundHelp: "Usan CPU fuera de tus juegos",
+  internal: "Interno",
+  storageTitle: "Almacenamiento",
+  freeOf: (free, total) => `${free} libres de ${total}`,
+  lowSpace: "Casi lleno: cargas y guardados pueden fallar",
+  scanLeftovers: "Buscar restos de juegos desinstalados",
+  scanning: "Buscando…",
+  noLeftovers: "No hay restos",
+  shaderCache: "Caché de shaders",
+  protonPrefix: "Prefijo de Proton",
+  unknownApp: (appid) => `App ${appid}`,
+  delete: "Borrar",
   steamWait: "Espera a Steam",
   steamWaitHelp: "Segundos que tiene Steam para cerrar el juego antes de que actúe DeckSweep",
   termGrace: "Espera antes de forzar",
@@ -160,6 +223,9 @@ const es: Strings = {
     ok: "Cerrar",
     force: "Forzar ya",
     cancel: "Cancelar",
+    deleteTitle: (kind, name) => `¿Borrar ${kind} de ${name}?`,
+    deleteShader: (size) => `Libera ${size}. Si reinstalas el juego, Steam la vuelve a generar. No se puede deshacer.`,
+    deletePrefix: (size) => `Libera ${size}. Puede contener partidas de juegos sin Steam Cloud, que se perderían. No se puede deshacer.`,
   },
   toast: {
     closedTitle: (name) => `${name} cerrado`,
@@ -174,6 +240,12 @@ const es: Strings = {
     errorBody: "Revisa el registro de DeckSweep",
     leftoverTitle: (name) => `${name} dejó procesos`,
     leftoverBody: (count, size) => `${count} activos · ${size} · toca para revisar`,
+    hogTitle: (name) => `${name} está usando CPU`,
+    hogBody: (cpu) => `${cpu}% en segundo plano · toca para revisar`,
+    memoryTitle: "Memoria llena",
+    memoryBody: (waiting) => `Puede haber tirones (${waiting}% en espera) · cierra algo`,
+    diskTitle: (drive) => `${drive} casi lleno`,
+    diskBody: (free) => `${free} libres · cargas y guardados pueden fallar`,
   },
 };
 
