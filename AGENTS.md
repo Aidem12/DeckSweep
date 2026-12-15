@@ -32,7 +32,11 @@ Guide for agents (Claude, Codex, Copilot) working in this repository.
 - `backend/sessions.py`: groups processes by game (reaper tree + `SteamAppId`/`SteamGameId`),
   protected names, CPU percentages.
 - `backend/killer.py`: `Sweep`: Steam wait → SIGTERM → SIGSTOP → SIGKILL through pidfds.
-- `backend/settings.py`: `watch_leftovers`, `auto_clean`, `steam_wait` (0–20), `term_grace` (1–10).
+- `backend/watchdog.py`: warnings while a game runs (background CPU, memory PSI avg60, low storage).
+- `backend/storage.py`: drives (home + `/run/media`), leftovers of uninstalled games
+  (`shadercache`/`compatdata` without an appmanifest; shortcut ids ≥ 2^31 are skipped).
+- `backend/settings.py`: `watch_leftovers`, `auto_clean`, `perf_warnings`, `steam_wait` (0–20),
+  `term_grace` (1–10).
 - `src/index.tsx`: panel, confirmations, toasts, Steam app lifetime notifications.
 - `src/i18n.ts`: texts and language detection.
 - `tools/package.py`: installable ZIP in `out/` (needs `dist/index.js`).
@@ -41,15 +45,18 @@ Guide for agents (Claude, Codex, Copilot) working in this repository.
 
 ## Backend API
 
-- `get_snapshot()` → `{sessions, pressure, memory, busy}`. The panel calls it every 2 s,
+- `get_snapshot()` → `{sessions, background, pressure, memory, storage, busy}`. The panel calls it every 2 s,
   only while it is open.
 - `terminate_session(appid, name, mode)` with `mode` in `steam` (the frontend already called
   `SteamClient.Apps.TerminateApp`), `term` or `kill`. Returns a job key or `None`.
 - `terminate_process(pid, start_time, name, force)`.
 - `app_exited(appid, name)`: checks for leftovers 8 s later; with `auto_clean` it closes them
   (SIGTERM, then SIGKILL) instead of warning.
-- Events: `sweep_result(name, closed, stuck | None, auto)` and
-  `leftovers_found(appid, name, count, rss_kb)`.
+- `find_leftover_files()` and `delete_leftover_files(path)`: the path must still be a leftover.
+- Background loop every 30 s (`perf_warnings`).
+- Events: `sweep_result(name, closed, stuck | None, auto)`,
+  `leftovers_found(appid, name, count, rss_kb)`, `background_hog(name, cpu)`,
+  `memory_pressure(percent)` and `disk_low(label, free_kb)`.
 
 ## Validation
 

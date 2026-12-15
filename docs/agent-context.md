@@ -16,6 +16,9 @@ fake reaper, and the built frontend with a simulated Decky). Not yet tried on a 
   priorities (`renice`) would need root and are left for a later, measured version.
 - `/proc` is read directly instead of psutil (no compiled dependencies).
 - Not aimed at the Decky store.
+- Gameplay warnings poll /proc every 30 s (cheap) instead of relying on the frontend, so they
+  work with the Quick Access menu closed. Thresholds live in `backend/watchdog.py`.
+- Leftover folders are only deleted on request, one by one, after a confirmation.
 
 ## To check on a Steam Deck
 
@@ -25,3 +28,6 @@ fake reaper, and the built frontend with a simulated Decky). Not yet tried on a 
 - `RegisterForAppLifetimeNotifications` firing with `bRunning: false` after a game closes.
 - The confirmation dialog buttons with the controller, and the toast tap opening Decky.
 - Whether any Steam helper outside `steam`'s tree carries a game id (false leftovers).
+- Background CPU warnings: no false alarms from Steam/Decky helpers that are not protected.
+- Memory warning threshold (10% PSI avg60) against a game that really stutters.
+- Mount points of the microSD card and the library paths in `libraryfolders.vdf`.
