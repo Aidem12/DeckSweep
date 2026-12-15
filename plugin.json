@@ -1,0 +1,13 @@
+{
+  "name": "DeckSweep",
+  "author": "Aidem12",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "utility",
+      "performance"
+    ],
+    "description": "Close frozen games step by step and clean up the processes they leave behind."
+  }
+}
