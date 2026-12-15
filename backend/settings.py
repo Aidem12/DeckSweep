@@ -8,6 +8,8 @@ DEFAULT_SETTINGS = {
     "watch_leftovers": True,
     # Close those leftovers without asking (needs watch_leftovers).
     "auto_clean": False,
+    # Warn while playing: background CPU use, full memory, almost full storage.
+    "perf_warnings": True,
     # Seconds Steam gets to close a game before DeckSweep sends SIGTERM.
     "steam_wait": 6,
     # Seconds between SIGTERM and SIGKILL.
@@ -24,7 +26,7 @@ class SweepSettings:
     def validate(self, settings):
         if not isinstance(settings, dict) or set(settings) != set(DEFAULT_SETTINGS):
             raise ValueError("Invalid settings fields")
-        for key in ("watch_leftovers", "auto_clean"):
+        for key in ("watch_leftovers", "auto_clean", "perf_warnings"):
             if type(settings[key]) is not bool:
                 raise ValueError(f"Invalid value: {key}")
         for key, (minimum, maximum) in RANGES.items():

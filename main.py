@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import os
 import pwd
+import time
 
 import decky
 
@@ -9,10 +10,15 @@ from backend.killer import Sweep
 from backend.procfs import ProcFS
 from backend.sessions import PROTECTED, CpuTracker, describe, find_sessions, session_label
 from backend.settings import SweepSettings
+from backend.storage import delete_leftover, drives, find_leftovers
+from backend import watchdog
+from backend.watchdog import Watchdog, background
 
 # Seconds after Steam reports a closed game before looking for leftovers.
 LEFTOVER_DELAY = 8
 MODES = ("steam", "term", "kill")
+# Processes outside games listed in the panel.
+BACKGROUND_ROWS = 5
 
 
 def target_uid():
@@ -44,14 +50,60 @@ class Plugin:
         return None
 
     async def get_snapshot(self):
-        sessions = sorted(self._sessions(), key=lambda session: (not session.running, session.appid))
-        usage = self.cpu.sample([proc for session in sessions for proc in session.processes])
+        processes = self.procfs.snapshot()
+        sessions = sorted(find_sessions(processes, self.uid, self.procfs.environ),
+                          key=lambda session: (not session.running, session.appid))
+        others = [proc for proc, _ in background(processes, sessions, self.uid, {},
+                                                exclude={os.getpid()})]
+        usage = self.cpu.sample([proc for session in sessions for proc in session.processes] + others)
+        busiest = sorted((proc for proc in others if usage.get(proc.key, 0.0) >= 1.0),
+                         key=lambda proc: -usage[proc.key])[:BACKGROUND_ROWS]
         return {
             "sessions": [describe(session, usage) for session in sessions],
+            "background": [{
+                "pid": proc.pid, "start_time": proc.start_time, "name": proc.label,
+                "state": proc.state, "rss_kb": proc.rss_kb, "cpu": round(usage[proc.key], 1),
+            } for proc in busiest],
             "pressure": self.procfs.pressure(),
             "memory": self.procfs.memory(),
+            "storage": drives(self.procfs.mounts(), self.home),
             "busy": sorted(self.jobs),
         }
+
+    async def find_leftover_files(self):
+        keep = {session.appid for session in self._sessions()}
+        return await asyncio.to_thread(find_leftovers, self.home, keep)
+
+    async def delete_leftover_files(self, path):
+        if type(path) is not str:
+            raise ValueError("Invalid path")
+        keep = {session.appid for session in self._sessions()}
+        freed = await asyncio.to_thread(delete_leftover, self.home, path, keep)
+        decky.logger.info(f"Deleted {path} ({freed} KB)")
+        return freed
+
+    async def _watch(self):
+        """Gameplay warnings: one read of /proc every 30 s."""
+        while True:
+            try:
+                if self.config["perf_warnings"]:
+                    now = time.monotonic()
+                    events = []
+                    if self.watchdog.storage_due(now):
+                        events += self.watchdog.check_storage(
+                            drives(self.procfs.mounts(), self.home), now)
+                    processes = self.procfs.snapshot()
+                    sessions = find_sessions(processes, self.uid, self.procfs.environ)
+                    events += self.watchdog.check_game(
+                        processes, sessions, self.procfs.pressure("avg60")["memory"], now)
+                    for event in events:
+                        decky.logger.info(f"Warning: {event}")
+                        await decky.emit(*event)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                decky.logger.exception("Error while checking performance")
+            await asyncio.sleep(watchdog.INTERVAL)
 
     async def terminate_session(self, appid, name="", mode="steam"):
         appid = positive_int(appid, "appid")
@@ -156,10 +208,16 @@ class Plugin:
         self.watchers = {}
         self.settings = SweepSettings(decky.DECKY_PLUGIN_SETTINGS_DIR)
         self.config = self.settings.load()
+        self.home = getattr(decky, "DECKY_USER_HOME", None) or os.path.expanduser("~")
+        self.watchdog = Watchdog(self.uid, os.getpid())
+        self.watch_task = asyncio.create_task(self._watch())
         decky.logger.info(f"DeckSweep loaded (uid {self.uid})")
 
     async def _unload(self):
         tasks = [*getattr(self, "jobs", {}).values(), *getattr(self, "watchers", {}).values()]
+        if getattr(self, "watch_task", None) is not None:
+            tasks.append(self.watch_task)
+            self.watch_task = None
         for task in tasks:
             task.cancel()
         for task in tasks:

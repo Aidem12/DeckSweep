@@ -46,14 +46,15 @@ def parse_stat(text):
     return int(pid), name, tail.split()
 
 
-def parse_pressure(text):
-    """Return the "some" and "full" avg10 values of a /proc/pressure file."""
+def parse_pressure(text, window="avg10"):
+    """Return the "some" and "full" values of a /proc/pressure file for one
+    window (avg10, avg60 or avg300)."""
     result = {}
     for line in text.splitlines():
         kind, *pairs = line.split()
         values = dict(pair.split("=", 1) for pair in pairs)
-        if "avg10" in values:
-            result[kind] = float(values["avg10"])
+        if window in values:
+            result[kind] = float(values[window])
     return result
 
 
@@ -67,6 +68,21 @@ class ProcFS:
         except OSError:
             return []
         return [int(name) for name in names if name.isdigit()]
+
+    def mounts(self):
+        """(device, mount point) pairs from /proc/mounts."""
+        try:
+            lines = (self.root / "mounts").read_text().splitlines()
+        except OSError:
+            return []
+        result = []
+        for line in lines:
+            parts = line.split()
+            if len(parts) >= 2:
+                # Spaces and other characters are escaped as octal (\040).
+                point = parts[1].encode().decode("unicode_escape")
+                result.append((parts[0], point))
+        return result
 
     def _read(self, pid, name):
         return (self.root / str(pid) / name).read_bytes()
@@ -121,12 +137,12 @@ class ProcFS:
                     found[name] = value.decode("utf-8", "replace")
         return found
 
-    def pressure(self):
-        """avg10 percentages of the last 10 s; None where PSI is not available."""
+    def pressure(self, window="avg10"):
+        """"some" percentages (avg10: last 10 s); None where PSI is not available."""
         result = {}
         for resource in ("cpu", "memory", "io"):
             try:
-                values = parse_pressure((self.root / "pressure" / resource).read_text())
+                values = parse_pressure((self.root / "pressure" / resource).read_text(), window)
             except (OSError, ValueError):
                 values = {}
             result[resource] = values.get("some")
